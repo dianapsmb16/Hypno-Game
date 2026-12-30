@@ -37,6 +37,19 @@ button{font:inherit;font-weight:700;border:0;border-radius:2rem;padding:.5rem 1.
 #zone{right:0;bottom:0;width:160px;height:160px;background:#5a008ccc;color:#fff}
 summary{font-weight:700;padding:.6rem 0;cursor:pointer}
 select,input[type=text]{font:inherit;max-width:12rem}
+input,select{accent-color:var(--accent)}
+input[type=number],input[type=text],select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:2rem;padding:.3rem .8rem;font:inherit}
+input[type=color]{width:3rem;height:2rem;padding:0;border:1px solid var(--line);border-radius:.5rem;background:none}
+input[type=file]{color:var(--ink);font-size:.85rem}
+input::file-selector-button{font:700 .85rem system-ui,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--accent);border-radius:2rem;padding:.35rem .8rem;margin-right:.5rem;cursor:pointer}
+summary{font:italic 700 1.3rem Georgia,serif;color:var(--accent)}
+button:hover{filter:brightness(1.15)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#bar button,.pop button,.pop span,.pop input{background:#2a0f45e6;color:#f1e6ff;border:1px solid #dc3cff;border-radius:2rem;box-shadow:0 0 10px #dc3cff66;font:700 14px system-ui,sans-serif;padding:.35rem .8rem}
+#score{font:italic 1.1rem Georgia,serif;color:#f1e6ff;text-shadow:0 0 6px #000}
+.flash{font-family:Georgia,serif;font-style:italic}
+#dot,#zone{background:#2a0f45e6;color:#f1e6ff;border:2px solid #dc3cff;box-shadow:0 0 18px #dc3cff;font:italic 700 1.1rem Georgia,serif}
+#zone{border-radius:2rem 0 0 0}
 </style>
 </head>
 <body>
@@ -46,6 +59,7 @@ select,input[type=text]{font:inherit;max-width:12rem}
   <p><strong>Warning:</strong> flashing images can trigger seizures in people with photosensitive epilepsy.</p>
 <details open><summary>Media</summary>
 <label>Images, GIFs, videos <input id="media" type="file" multiple accept="image/*,video/*"></label>
+<p><button id="drive">Choose from Google Drive</button></p>
 <label>Popup sounds <input id="sounds" type="file" multiple accept="audio/*"></label>
 <label>Background audio <input id="audio" type="file" accept="audio/*"></label>
 <label>Phrases (.txt, one per line) <input id="phrases" type="file" accept=".txt"></label>
@@ -90,7 +104,13 @@ select,input[type=text]{font:inherit;max-width:12rem}
   <canvas id="spiral" width="1200" height="1200"></canvas>
   <div id="bar"><span id="score"></span><button id="pause">Pause</button><button id="stop">Stop</button></div>
 </div>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://apis.google.com/js/api.js" async></script>
 <script>
+// From your Google Cloud project. These are meant to be in web pages; restrict the API key to your site.
+const CLIENT_ID = 'hyp-game';
+const API_KEY = 'AIzaSyAsjmnYZOR2mKzedhIt2PVr5FoyydGg_Uo';
+const APP_ID = '1004223865049'; // the project number
 const $ = id => document.getElementById(id);
 const stage = $('stage'), spiral = $('spiral'), g = spiral.getContext('2d');
 const keys = [...document.querySelectorAll('[data-k]')];
@@ -339,9 +359,9 @@ function maze(p, n) {
   let at = 0;
   const paint = () => {
     x.clearRect(0, 0, side, side);
-    x.fillStyle = '#fff6'; x.fillRect(0, 0, side, side);
+    x.fillStyle = '#160726aa'; x.strokeStyle = '#f1e6ff'; x.fillRect(0, 0, side, side);
     const dot = (i, color) => { x.fillStyle = color; x.fillRect((i % n + .25) * c, (Math.floor(i / n) + .25) * c, c / 2, c / 2); };
-    dot(n * n - 1, 'green'); dot(at, 'magenta');
+    dot(n * n - 1, '#4dffb0'); dot(at, '#dc3cff');
     x.lineWidth = 2; x.strokeRect(0, 0, side, side);
     x.beginPath();
     for (let i = 0; i < n * n; i++) {
@@ -419,6 +439,50 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+
+// Google Drive: the person picks files, and the app can read only those.
+async function loadDrive(token, docs) {
+  const got = [];
+  for (const d of docs) {
+    $('msg').textContent = `Downloading ${got.length + 1} of ${docs.length}…`;
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${d.id}?alt=media&supportsAllDrives=true`,
+      {headers: {Authorization: 'Bearer ' + token}});
+    if (!r.ok) throw new Error(`Drive returned error ${r.status} for ${d.name}.`);
+    got.push(new File([await r.blob()], d.name, {type: d.mimeType}));
+  }
+  theme = {...theme, media: got};
+  $('media').value = '';
+  $('msg').textContent = `Loaded ${got.length} files from Drive. Press Start.`;
+}
+function openPicker(token) {
+  const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+    .setIncludeFolders(true)
+    .setMimeTypes('image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm');
+  new google.picker.PickerBuilder()
+    .addView(view)
+    .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+    .setOAuthToken(token).setDeveloperKey(API_KEY).setAppId(APP_ID)
+    .setCallback(async data => {
+      if (data.action !== google.picker.Action.PICKED) return;
+      $('start').disabled = $('drive').disabled = true;
+      try { await loadDrive(token, data.docs); }
+      catch (e) { $('msg').textContent = e.message; }
+      $('start').disabled = $('drive').disabled = false;
+    })
+    .build().setVisible(true);
+}
+$('drive').onclick = () => {
+  if (!CLIENT_ID || !API_KEY || !APP_ID) { $('msg').textContent = 'Google Drive is not set up yet.'; return; }
+  if (!window.google?.accounts || !window.gapi) { $('msg').textContent = 'Google is still loading. Try again.'; return; }
+  google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: 'https://www.googleapis.com/auth/drive.file',
+    callback: res => {
+      if (res.error) { $('msg').textContent = 'Sign-in was not completed.'; return; }
+      gapi.load('picker', () => openPicker(res.access_token));
+    }
+  }).requestAccessToken();
+};
 
 $('start').onclick = start;
 $('stop').onclick = () => stop();
