@@ -62,6 +62,7 @@ button:hover{filter:brightness(1.15)}
 @keyframes popout{to{opacity:0;transform:scale(.96)}}
 .pop .haze{left:0;top:0}
 .pop span.orb{width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.pop span.title{left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);width:max-content;max-width:100%;text-align:center}
 </style>
 </head>
 <body>
@@ -269,13 +270,14 @@ function spawn(level, twin) {
   const percent = cfg.smin + Math.random() * Math.max(0, cfg.smax - cfg.smin);
   let s = Math.min(innerWidth, innerHeight) * Math.min(1, percent / 100 * (1 + .5 * level));
   if (cfg.games) s = Math.max(220, s);
+  s = Math.min(s, innerHeight - 100); // leave room for a title
   const el = node('div', stage);
   el.className = 'pop'; el.style.setProperty('--s', s + 'px');
   const media = node(file.video ? 'video' : 'img', el);
   if (file.video) Object.assign(media, {muted: true, loop: true, autoplay: true, playsInline: true});
   media.src = file.url; media.draggable = false;
   const p = {el, s, age: 0, hold: null, vx: 0, vy: 0, file,
-    x: Math.random() * Math.max(0, innerWidth - s), y: 60 + Math.random() * Math.max(0, innerHeight - s - 60)};
+    x: Math.random() * Math.max(0, innerWidth - s), y: 96 + Math.random() * Math.max(0, innerHeight - s - 96)};
   el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
   el.onpointerenter = () => p.over = true;
   el.onpointerleave = () => p.over = false;
@@ -284,7 +286,7 @@ function spawn(level, twin) {
   if (sounds.length && pops.filter(x => x.audio && !x.audio.ended).length < cfg.maxs) p.audio = sound(pick(sounds), cfg.svol);
   const game = twin ? 'pair' : cfg.games ? addGame(p, level) : '';
   if (twin) {
-    p.pair = true; node('span', el, 'Match: tap me and my twin', 0, 0);
+    p.pair = true; title(p, 'Match: tap me and my twin');
     el.onclick = () => {
       const others = pops.filter(x => x !== p && x.pair && x.file === file);
       if (others.includes(picked)) { solve(picked); solve(p); picked = null; }
@@ -315,7 +317,7 @@ function addGame(p, level) {
   else if (game === 'order') sequence([...Array(count).keys()].map(i => i + 1));
   else if (game === 'typing') {
     const phrase = pick(phrases.length ? phrases : ['keep watching', 'relax', 'look closer']);
-    node('span', el, 'Type: ' + phrase, 0, 0);
+    title(p, 'Type: ' + phrase);
     const box = node('input', el);
     box.oninput = () => { if (box.value.trim().toLowerCase() === phrase.toLowerCase()) solve(p); };
   } else if (game === 'maze') maze(p, 4 + Math.round(4 * level));
@@ -325,7 +327,7 @@ function addGame(p, level) {
     b.onpointerdown = () => { p.hold = 0; p.need = 3 + 3 * level; p.button = b; };
     b.onpointerup = b.onpointerleave = b.onpointercancel = off;
   } else if (game === 'drag') {
-    node('span', el, 'Drag me to the corner', 0, 0);
+    title(p, 'Drag me to the corner');
     el.onpointerdown = e => {
       el.setPointerCapture(e.pointerId);
       p.grab = [e.clientX - p.x, e.clientY - p.y];
@@ -395,7 +397,7 @@ function follow(p, level) {
 // Tap the words in the listed order as they drift up through the image.
 function words(p, level) {
   const order = shuffle(['relax', 'deeper', 'focus', 'drift', 'sink']).slice(0, 3 + Math.round(2 * level));
-  node('span', p.el, order.join(' → '), 0, 0).style.fontSize = '12px';
+  title(p, order.join(' → '));
   let next = 0;
   const items = shuffle([...order]).map((word, i) => {
     const b = node('button', p.el, word, 10 + i % 2 * p.s * .5, 0);
@@ -416,6 +418,13 @@ function words(p, level) {
       item.b.style.top = item.y + 'px';
     }
   };
+}
+
+// A game's title sits centered just above its popup.
+function title(p, text) {
+  const e = node('span', p.el, text);
+  e.className = 'title';
+  return e;
 }
 
 function maze(p, n) {
@@ -503,7 +512,7 @@ function frame(now) {
         if (!p.vx || p.over) continue;
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.x < 0 || p.x > innerWidth - p.s) { p.vx = -p.vx; p.x = Math.max(0, Math.min(p.x, innerWidth - p.s)); }
-        if (p.y < 0 || p.y > innerHeight - p.s) { p.vy = -p.vy; p.y = Math.max(0, Math.min(p.y, innerHeight - p.s)); }
+        if (p.y < 96 || p.y > innerHeight - p.s) { p.vy = -p.vy; p.y = Math.max(96, Math.min(p.y, innerHeight - p.s)); }
         p.el.style.left = p.x + 'px'; p.el.style.top = p.y + 'px';
       }
     }
