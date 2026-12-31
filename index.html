@@ -63,6 +63,11 @@ button:hover{filter:brightness(1.15)}
 .pop .haze{left:0;top:0}
 .pop span.orb{width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .pop span.title{left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);width:max-content;max-width:100%;text-align:center}
+.pop{pointer-events:none}
+.pop .hit{position:absolute;pointer-events:auto;clip-path:ellipse(43% 43%)}
+.pop button,.pop input,.pop canvas{pointer-events:auto}
+.pop canvas.haze{clip-path:ellipse(48% 48%)}
+.pop.out *{pointer-events:none!important}
 </style>
 </head>
 <body>
@@ -260,6 +265,21 @@ function node(tag, parent, text = '', x, y) {
   return e;
 }
 
+// Try a number of random spots and keep the one that overlaps open popups least.
+function freeSpot(s) {
+  let best, least = Infinity;
+  for (let i = 0; i < 30; i++) {
+    const x = Math.random() * Math.max(0, innerWidth - s), y = 96 + Math.random() * Math.max(0, innerHeight - s - 96);
+    let covered = 0;
+    for (const p of pops) {
+      covered += Math.max(0, Math.min(x + s, p.x + p.s) - Math.max(x, p.x)) *
+                 Math.max(0, Math.min(y + s, p.y + p.s) - Math.max(y, p.y));
+    }
+    if (covered < least) { least = covered; best = {x, y}; }
+  }
+  return best;
+}
+
 function spawn(level, twin) {
   const cap = Math.round(cfg.cap * (cfg.overflow ? 1 : 1 + level));
   if (pops.length >= cap) return;
@@ -275,9 +295,15 @@ function spawn(level, twin) {
   el.className = 'pop'; el.style.setProperty('--s', s + 'px');
   const media = node(file.video ? 'video' : 'img', el);
   if (file.video) Object.assign(media, {muted: true, loop: true, autoplay: true, playsInline: true});
+  // Only the visible oval of the picture catches clicks; this layer matches it.
+  const hit = node('div', el);
+  hit.className = 'hit';
+  const fit = () => Object.assign(hit.style, {left: media.offsetLeft + 'px', top: media.offsetTop + 'px',
+    width: media.offsetWidth + 'px', height: media.offsetHeight + 'px'});
+  media.onload = media.onloadedmetadata = fit;
   media.src = file.url; media.draggable = false;
   const p = {el, s, age: 0, hold: null, vx: 0, vy: 0, file,
-    x: Math.random() * Math.max(0, innerWidth - s), y: 96 + Math.random() * Math.max(0, innerHeight - s - 96)};
+    ...freeSpot(s)};
   el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
   el.onpointerenter = () => p.over = true;
   el.onpointerleave = () => p.over = false;
@@ -372,7 +398,7 @@ function rub(p) {
     x.fillStyle = brush; x.fillRect(0, 0, s, s);
     const col = Math.floor(px / s * 5), row = Math.floor(py / s * 5);
     if (col >= 0 && col < 5 && row >= 0 && row < 5) seen.add(row * 5 + col);
-    if (seen.size >= 19) solve(p);
+    if (seen.size >= 17) solve(p);
   };
 }
 
