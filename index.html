@@ -54,10 +54,12 @@ button:hover{filter:brightness(1.15)}
 .pop{animation:popin 1.5s ease-in-out}
 @keyframes popin{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 .pop>img,.pop>video{
-  -webkit-mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 86%,transparent);
-  -webkit-mask-composite:source-in;
-  mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 86%,transparent);
-  mask-composite:intersect}
+  border-radius:50%;
+  -webkit-mask-image:radial-gradient(ellipse closest-side,#000 72%,transparent 100%);
+  mask-image:radial-gradient(ellipse closest-side,#000 72%,transparent 100%)}
+.pop.out{animation:popout .7s ease-in-out forwards;pointer-events:none}
+.pop.out *{pointer-events:none}
+@keyframes popout{to{opacity:0;transform:scale(.96)}}
 .pop .haze{left:0;top:0}
 .pop span.orb{width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none}
 </style>
@@ -239,7 +241,8 @@ function show(on) {
     if (p.audio) on ? p.audio.play() : p.audio.pause();
   }
 }
-function remove(p) { p.el.remove(); p.audio?.pause(); pops = pops.filter(x => x !== p); $('zone')?.remove(); }
+function remove(p) {
+  p.el.classList.add('out'); setTimeout(() => p.el.remove(), 700); p.audio?.pause(); pops = pops.filter(x => x !== p); $('zone')?.remove(); }
 function solve(p) {
   if (!pops.includes(p)) return;
   cleared++; total += p.age; streak = p.age <= 15 ? streak + 1 : 1; best = Math.max(best, streak);
