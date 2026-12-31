@@ -50,6 +50,14 @@ button:hover{filter:brightness(1.15)}
 .flash{font-family:Georgia,serif;font-style:italic}
 #dot,#zone{background:#2a0f45e6;color:#f1e6ff;border:2px solid #dc3cff;box-shadow:0 0 18px #dc3cff;font:italic 700 1.1rem Georgia,serif}
 #zone{border-radius:2rem 0 0 0}
+  /* Soft popups: fade in, edges dissolve into the background */
+.pop{animation:popin 1.5s ease-in-out}
+@keyframes popin{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.pop>img,.pop>video{
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 86%,transparent);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 86%,transparent);
+  mask-composite:intersect}
 </style>
 </head>
 <body>
