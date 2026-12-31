@@ -59,7 +59,7 @@ button:hover{filter:brightness(1.15)}
   <p><strong>Warning:</strong> flashing images can trigger seizures in people with photosensitive epilepsy.</p>
 <details open><summary>Media</summary>
 <label>Images, GIFs, videos <input id="media" type="file" multiple accept="image/*,video/*"></label>
-<p><button id="drive">Choose from Google Drive</button></p>
+<p><button id="drive">Choose from Google Drive</button> <span id="driveinfo" role="status"></span></p>
 <label>Popup sounds <input id="sounds" type="file" multiple accept="audio/*"></label>
 <label>Background audio <input id="audio" type="file" accept="audio/*"></label>
 <label>Phrases (.txt, one per line) <input id="phrases" type="file" accept=".txt"></label>
@@ -289,7 +289,7 @@ function spawn(level, twin) {
 }
 
 function addGame(p, level) {
-  const game = pick(['click', 'catch', 'order', 'hold', 'typing', 'memory', 'maze', 'drag']);
+  const game = pick(['click', 'catch', 'order', 'hold', 'typing', 'maze', 'drag']);
   const {el, s} = p, count = 3 + Math.round(3 * level);
   const sequence = order => {
     const spots = shuffle([...Array(9).keys()]);
@@ -300,11 +300,7 @@ function addGame(p, level) {
     });
   };
   if (game === 'order') sequence([...Array(count).keys()].map(i => i + 1));
-  else if (game === 'memory') {
-    const order = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, count);
-    const note = node('span', el, 'Remember: ' + order.join(' '), 0, 0);
-    setTimeout(() => { note.remove(); sequence(order); }, 3000);
-  } else if (game === 'typing') {
+  else if (game === 'typing') {
     const phrase = pick(phrases.length ? phrases : ['keep watching', 'relax', 'look closer']);
     node('span', el, 'Type: ' + phrase, 0, 0);
     const box = node('input', el);
@@ -451,6 +447,7 @@ async function loadDrive(token, docs) {
     got.push(new File([await r.blob()], d.name, {type: d.mimeType}));
   }
   theme = {...theme, media: got};
+  $('driveinfo').textContent = `✓ ${got.length} Drive file${got.length === 1 ? '' : 's'} loaded`;
   $('media').value = '';
   $('msg').textContent = `Loaded ${got.length} files from Drive. Press Start.`;
 }
@@ -485,6 +482,8 @@ $('drive').onclick = () => {
 };
 
 $('start').onclick = start;
+// Picking local files or a theme replaces the Drive selection.
+['media', 'themes'].forEach(id => $(id).addEventListener('change', () => $('driveinfo').textContent = ''));
 $('stop').onclick = () => stop();
 $('pause').onclick = togglePause;
 $('best').onclick = () => {
